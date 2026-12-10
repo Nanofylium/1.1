@@ -18,7 +18,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("-o", "--saida", help="arquivo MP4 de saída (padrão: <imagem>_video.mp4)")
     p.add_argument("-d", "--duracao", type=float, default=15.0, help="duração em segundos (padrão: 15)")
     p.add_argument("-r", "--resolucao", choices=list(RESOLUTIONS), default="horizontal")
-    p.add_argument("-e", "--efeito", choices=list(EFFECTS), default="zoom-in")
+    p.add_argument("-e", "--efeito", choices=list(EFFECTS), default="3d")
     p.add_argument("--fps", type=int, default=30)
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     return p.parse_args(argv)

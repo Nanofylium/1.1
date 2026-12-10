@@ -4,3 +4,4 @@ build/
 dist/
 *.mp4
 .pytest_cache/
+models/*.onnx

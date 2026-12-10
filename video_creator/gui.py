@@ -23,7 +23,7 @@ class App(tk.Tk):
         self.output = tk.StringVar()
         self.duration = tk.DoubleVar(value=15.0)
         self.resolution = tk.StringVar(value="horizontal")
-        self.effect = tk.StringVar(value="zoom-in")
+        self.effect = tk.StringVar(value="3d")
         self.status = tk.StringVar(value="Escolha uma imagem para começar.")
 
         pad = {"padx": 8, "pady": 4}

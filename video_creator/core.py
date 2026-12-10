@@ -15,7 +15,7 @@ RESOLUTIONS = {
     "quadrado": (1080, 1080),    # Feed do Instagram
 }
 
-EFFECTS = ("zoom-in", "zoom-out", "pan", "nenhum")
+EFFECTS = ("3d", "zoom-in", "zoom-out", "pan", "nenhum")
 
 IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".bmp", ".webp", ".gif", ".tif", ".tiff")
 
@@ -24,7 +24,7 @@ IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".bmp", ".webp", ".gif", ".tif", ".
 class VideoOptions:
     duration: float = 15.0
     resolution: str = "horizontal"
-    effect: str = "zoom-in"
+    effect: str = "3d"
     fps: int = 30
     zoom: float = 1.2  # zoom máximo (1.2 = 20%)
 
@@ -43,7 +43,7 @@ def build_filter(opts: VideoOptions) -> str:
     """Monta o filtro: fundo desfocado + imagem inteira no centro + movimento."""
     if opts.resolution not in RESOLUTIONS:
         raise ValueError(f"Resolução inválida: {opts.resolution}")
-    if opts.effect not in EFFECTS:
+    if opts.effect not in EFFECTS or opts.effect == "3d":
         raise ValueError(f"Efeito inválido: {opts.effect}")
 
     w, h = RESOLUTIONS[opts.resolution]
@@ -113,6 +113,7 @@ def create_video(
     output: Optional[str] = None,
     opts: Optional[VideoOptions] = None,
     progress: Optional[Callable[[float], None]] = None,
+    depth_fn=None,
 ) -> str:
     """Cria o vídeo e devolve o caminho do arquivo MP4.
 
@@ -123,7 +124,17 @@ def create_video(
         raise FileNotFoundError(f"Imagem não encontrada: {image}")
     if opts.duration <= 0:
         raise ValueError("A duração precisa ser maior que zero.")
+    if opts.resolution not in RESOLUTIONS or opts.effect not in EFFECTS:
+        raise ValueError("Formato ou efeito inválido.")
     output = output or default_output(image)
+
+    if opts.effect == "3d":
+        from .parallax import create_parallax_video
+
+        return create_parallax_video(
+            image, output, RESOLUTIONS[opts.resolution], opts.duration, opts.fps,
+            ffmpeg_path(), progress=progress, depth_fn=depth_fn,
+        )
 
     cmd = build_command(image, output, opts)
     kwargs = {}

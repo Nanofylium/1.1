@@ -18,7 +18,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt pillow pytest
+      - name: Baixa o modelo de profundidade
+        uses: actions/cache@v4
+        id: model
+        with:
+          path: models/depth_anything_v2_small.onnx
+          key: depth-anything-v2-small-fp32
+      - if: steps.model.outputs.cache-hit != 'true'
+        shell: bash
+        run: curl -fL --retry 3 -o models/depth_anything_v2_small.onnx https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/model.onnx
+      - run: pip install -r requirements.txt pytest
       - run: python -m pytest -q
 
   windows-exe:
@@ -29,14 +38,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt pyinstaller pillow pytest
+      - name: Baixa o modelo de profundidade
+        uses: actions/cache@v4
+        id: model
+        with:
+          path: models/depth_anything_v2_small.onnx
+          key: depth-anything-v2-small-fp32
+      - if: steps.model.outputs.cache-hit != 'true'
+        shell: bash
+        run: curl -fL --retry 3 -o models/depth_anything_v2_small.onnx https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/model.onnx
+      - run: pip install -r requirements.txt pyinstaller pytest
       - run: python -m pytest -q
       - run: python -m PyInstaller --noconfirm --clean VideoCreator.spec
       - name: Testa o .exe gerado
         shell: pwsh
         run: |
           python -c "from PIL import Image; Image.new('RGB',(800,600),(10,120,200)).save('teste.png')"
-          $p = Start-Process -FilePath dist\VideoCreator.exe -ArgumentList 'teste.png','-d','3' -Wait -PassThru
+          $p = Start-Process -FilePath dist\VideoCreator.exe -ArgumentList 'teste.png','-d','3','-r','vertical' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "exe falhou: $($p.ExitCode)" }
           if (-not (Test-Path teste_video.mp4)) { throw "video nao foi criado" }
           Get-Item teste_video.mp4
