@@ -56,11 +56,18 @@ def _wrap(draw: ImageDraw.ImageDraw, text: str, fnt, max_w: int) -> list[str]:
     return lines
 
 
-def caption_png(text: str, size: tuple[int, int], path: str, title: bool = False) -> str:
-    """Legenda (ou título) em PNG transparente do tamanho do vídeo."""
+HIGHLIGHT = (255, 214, 0, 255)
+
+
+def caption_png(text: str, size: tuple[int, int], path: str, title: bool = False,
+                highlight: int = -1) -> tuple[str, int, int]:
+    """Legenda (ou título) em PNG transparente, recortado. Devolve (arquivo, x, y).
+
+    `highlight` é o índice da palavra em destaque (amarela), ou -1 para nenhuma.
+    """
     w, h = size
     base = min(w, h)
-    fnt = font(int(base * (0.085 if title else 0.052)))
+    fnt = font(int(base * (0.085 if title else 0.056)))
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     lines = _wrap(d, text, fnt, int(w * (0.8 if title else 0.86)))
@@ -68,20 +75,26 @@ def caption_png(text: str, size: tuple[int, int], path: str, title: bool = False
     lh = int((asc + desc) * 1.12)
     block_h = lh * len(lines)
     y = (h - block_h) // 2 if title else int(h * (0.80 if h > w else 0.84)) - block_h // 2
-    stroke = max(2, base // 180)
+    stroke = max(2, base // 160)
     if title:
-        # faixa escura suave atrás do título
         band = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         ImageDraw.Draw(band).rectangle([0, y - lh, w, y + block_h + lh], fill=(0, 0, 0, 120))
         img = Image.alpha_composite(img, band.filter(ImageFilter.GaussianBlur(lh // 2)))
         d = ImageDraw.Draw(img)
+    space = d.textlength(" ", font=fnt)
+    k = 0
     for line in lines:
-        tw = d.textlength(line, font=fnt)
-        d.text(((w - tw) / 2, y), line, font=fnt, fill=(255, 255, 255, 255),
-               stroke_width=stroke, stroke_fill=(0, 0, 0, 230))
+        words = line.split(" ")
+        x = (w - d.textlength(line, font=fnt)) / 2
+        for word in words:
+            color = HIGHLIGHT if k == highlight else (255, 255, 255, 255)
+            d.text((x, y), word, font=fnt, fill=color, stroke_width=stroke, stroke_fill=(0, 0, 0, 230))
+            x += d.textlength(word, font=fnt) + space
+            k += 1
         y += lh
-    img.save(path)
-    return path
+    box = img.getbbox() or (0, 0, 2, 2)
+    img.crop(box).save(path)
+    return path, box[0], box[1]
 
 
 def title_card(text: str, size: tuple[int, int], path: str, index: int = 0) -> str:
@@ -106,7 +119,7 @@ def scene_clip(
     visual_is_video: bool,
     audio: str,
     duration: float,
-    captions: list[tuple[float, float, str]],
+    captions: list,
     size: tuple[int, int],
     fps: int,
     workdir: str,
@@ -122,15 +135,26 @@ def scene_clip(
         cmd += ["-loop", "1", "-i", visual]
     cmd += ["-i", audio]
 
-    overlays = []
-    for j, (a, b, text) in enumerate(captions):
-        png = caption_png(text, size, os.path.join(workdir, f"leg_{index:02d}_{j:02d}.png"))
-        overlays.append((png, a, b))
+    overlays = []  # (png, x, y, início, fim)
+    for j, cap in enumerate(captions):
+        a, b, text = cap[0], cap[1], cap[2]
+        words = cap[3] if len(cap) > 3 else []
+        if words and len(words) == len(text.split()):
+            # karaokê: uma imagem por palavra, com a palavra falada em amarelo
+            for k, (_, ws, _) in enumerate(words):
+                we = words[k + 1][1] if k + 1 < len(words) else b
+                ws = a if k == 0 else ws
+                png, x, y = caption_png(text, size, os.path.join(workdir, f"leg_{index:02d}_{j:02d}_{k:02d}.png"),
+                                        highlight=k)
+                overlays.append((png, x, y, ws, we))
+        else:
+            png, x, y = caption_png(text, size, os.path.join(workdir, f"leg_{index:02d}_{j:02d}.png"))
+            overlays.append((png, x, y, a, b))
     if title:
-        png = caption_png(title, size, os.path.join(workdir, f"titulo_{index:02d}.png"), title=True)
-        overlays.append((png, 0.0, min(3.0, duration)))
-    for png, _, _ in overlays:
-        cmd += ["-i", png]
+        png, x, y = caption_png(title, size, os.path.join(workdir, f"titulo_{index:02d}.png"), title=True)
+        overlays.append((png, x, y, 0.0, min(3.0, duration)))
+    for o in overlays:
+        cmd += ["-i", o[0]]
 
     fade = min(0.35, duration / 4)
     chain = [
@@ -138,8 +162,8 @@ def scene_clip(
         f"fps={fps},setsar=1,format=yuv420p[v0]"
     ]
     last = "v0"
-    for k, (_, a, b) in enumerate(overlays):
-        chain.append(f"[{last}][{k + 2}:v]overlay=0:0:enable='between(t,{a:.3f},{b:.3f})'[v{k + 1}]")
+    for k, (_, x, y, a, b) in enumerate(overlays):
+        chain.append(f"[{last}][{k + 2}:v]overlay={x}:{y}:enable='between(t,{a:.3f},{b - 0.001:.3f})'[v{k + 1}]")
         last = f"v{k + 1}"
     chain.append(
         f"[{last}]fade=t=in:st=0:d={fade:.2f},fade=t=out:st={duration - fade:.3f}:d={fade:.2f},"

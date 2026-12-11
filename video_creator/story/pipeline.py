@@ -83,9 +83,16 @@ def make_video(
                 visual = own[i % len(own)]
                 is_video = media.is_video(visual)
             elif stock:
-                log(f"Cena {i + 1}/{n}: buscando vídeo ({', '.join(scene.keywords) or 'sem palavras-chave'})...")
-                visual = stock.find(scene.keywords, dur)
+                kws, locale = scene.keywords, ""
+                if not kws:  # texto próprio sem [palavras-chave]: busca em português
+                    kws, locale = media.guess_keywords(scene.narration), "pt-BR"
+                log(f"Cena {i + 1}/{n}: buscando vídeo ({', '.join(kws) or '-'})...")
+                visual = stock.find(kws, dur, locale)
                 is_video = visual is not None
+                if visual is None:
+                    visual = stock.find_photo(kws, locale)
+                    if visual:
+                        log(f"Cena {i + 1}/{n}: sem vídeo, usando foto com efeito {opts.image_effect}.")
             if visual is None:
                 visual = render.title_card(scene.narration, size, os.path.join(work, f"fundo_{i:02d}.png"), i)
             if not is_video:

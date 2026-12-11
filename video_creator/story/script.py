@@ -66,11 +66,15 @@ def manual_script(text: str, title: str = "") -> Script:
     """Texto do próprio usuário: cada parágrafo vira uma cena.
 
     Palavras-chave opcionais no fim do parágrafo entre colchetes: [ocean, waves]
+    Um parágrafo começando com "#" define o título.
     """
     scenes = []
     for para in re.split(r"\n\s*\n", text.strip()):
         para = " ".join(para.split())
         if not para:
+            continue
+        if para.startswith("#"):
+            title = title or para.lstrip("#").strip()
             continue
         kws: list[str] = []
         m = re.search(r"\[([^\]]+)\]\s*$", para)
@@ -80,7 +84,18 @@ def manual_script(text: str, title: str = "") -> Script:
         scenes.append(Scene(para, kws))
     if not scenes:
         raise ValueError("Escreva o texto da narração.")
-    return Script(title or scenes[0].narration[:60], scenes)
+    if not title:
+        first = scenes[0].narration
+        title = first if len(first) <= 60 else first[:60].rsplit(" ", 1)[0] + "..."
+    return Script(title, scenes)
+
+
+def to_text(script: Script) -> str:
+    """Roteiro em texto editável (o mesmo formato que manual_script lê)."""
+    parts = ["# " + script.title]
+    for sc in script.scenes:
+        parts.append(sc.narration + (f" [{', '.join(sc.keywords)}]" if sc.keywords else ""))
+    return "\n\n".join(parts) + "\n"
 
 
 def _post_json(url: str, headers: dict, payload: dict, timeout: int = 120) -> dict:

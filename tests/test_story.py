@@ -89,9 +89,27 @@ def test_caption_chunks_timed_and_untimed():
     chunks = tts.caption_chunks(text, tts.Speech("x", 5.0, words))
     assert chunks[0][2] == "Olá mundo!"
     assert " ".join(c[2] for c in chunks) == text
-    assert all(a < b for a, b, _ in chunks)
+    assert all(a < b for a, b, _, _ in chunks)
+    assert [w[0] for w in chunks[0][3]] == ["Olá", "mundo!"]
     untimed = tts.caption_chunks(text, tts.Speech("x", 6.0, []))
     assert untimed[-1][1] == pytest.approx(6.0)
+    assert untimed[0][3] == []
+
+
+def test_caption_png_highlight(tmp_path):
+    from PIL import Image as I
+
+    from video_creator.story.render import HIGHLIGHT, caption_png
+
+    path, x, y = caption_png("uma legenda curta", (1920, 1080), str(tmp_path / "a.png"), highlight=1)
+    img = I.open(path).convert("RGBA")
+    assert 0 < x < 1920 / 2 and y > 1080 / 2
+    assert img.width < 1920 and img.height < 300
+    import numpy as np
+
+    arr = np.asarray(img)[..., :3].reshape(-1, 3)
+    yellow = int((arr == np.array(HIGHLIGHT[:3])).all(axis=1).sum())
+    assert yellow > 50
 
 
 def test_pick_file():
@@ -141,3 +159,42 @@ def test_edge_tts_online(tmp_path):
         pytest.skip(f"edge-tts indisponível: {exc}")
     assert sp.duration > 1
     assert len(sp.words) >= 5
+
+
+def test_script_text_roundtrip():
+    s = Script("Meu título", [Scene("Cena um.", ["sea", "sky"]), Scene("Cena dois.")])
+    back = script.manual_script(script.to_text(s))
+    assert back.title == "Meu título"
+    assert [(x.narration, x.keywords) for x in back.scenes] == [("Cena um.", ["sea", "sky"]), ("Cena dois.", [])]
+
+
+def test_guess_keywords():
+    kws = media.guess_keywords("Você sabia que o oceano Atlântico guarda montanhas gigantes?")
+    assert "atlântico" in kws and "você" not in kws and len(kws) == 3
+
+
+def test_pexels_video_then_photo(tmp_path, monkeypatch):
+    px = media.Pexels("k", str(tmp_path), (1920, 1080))
+    calls = []
+
+    def fake_get(endpoint, query, locale):
+        calls.append((endpoint, query, locale))
+        if endpoint == "videos/search":
+            return {"videos": []}
+        return {"photos": [{"id": 7, "src": {"large2x": "http://x/foto.jpg"}}]}
+
+    monkeypatch.setattr(px, "_get", fake_get)
+    monkeypatch.setattr(px, "download", lambda url, ext=".mp4": str(tmp_path / ("f" + ext)))
+    assert px.find(["ocean"], 5, "pt-BR") is None
+    assert px.find_photo(["ocean"], "pt-BR").endswith(".jpg")
+    assert calls[0] == ("videos/search", "ocean", "pt-BR")
+    assert px.find_photo(["ocean"]) is None  # não repete a mesma foto
+
+
+def test_pexels_picks_video(tmp_path, monkeypatch):
+    px = media.Pexels("k", str(tmp_path), (1080, 1920))
+    vid = {"id": 1, "duration": 10, "video_files": [{"link": "http://x/v.mp4", "width": 1080, "height": 1920, "file_type": "video/mp4"}]}
+    monkeypatch.setattr(px, "_get", lambda e, q, l: {"videos": [vid]})
+    monkeypatch.setattr(px, "download", lambda url, ext=".mp4": url)
+    assert px.find(["city", "night"], 5) == "http://x/v.mp4"
+    assert px.find(["city"], 5) is None  # já usado

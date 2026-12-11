@@ -14,8 +14,10 @@ Fluxo inspirado no projeto open source [MoneyPrinterTurbo](https://github.com/ha
 | Roteiro | Claude (chave da Anthropic), OpenAI ou qualquer API compatível, incluindo **Ollama local e grátis**. Ou o seu próprio texto, sem IA. |
 | Imagens | Vídeos gratuitos do [Pexels](https://www.pexels.com/api/) (chave grátis), ou suas fotos e vídeos de uma pasta (fotos ganham o efeito 3D). Sem nenhum dos dois, usa fundos animados. |
 | Narração | [edge-tts](https://github.com/rany2/edge-tts): vozes neurais gratuitas em português (precisa de internet). Sem internet, usa a voz instalada no Windows. |
-| Legendas | Sincronizadas palavra por palavra com a narração. |
+| Legendas | Estilo karaokê: a palavra falada fica amarela, sincronizada com a narração. |
 | Montagem | ffmpeg: transições suaves, título na abertura, música de fundo opcional com volume baixo. |
+
+Na tela, **Ver roteiro antes** mostra o roteiro da IA para você editar antes de criar o vídeo. Se o Pexels não tiver vídeo para uma cena, o programa usa uma foto do Pexels com efeito 3D.
 
 Configure as chaves na aba **Configurações** (ficam em `%APPDATA%\VideoCreator\config.json`) ou pelas variáveis `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` e `PEXELS_API_KEY`.
 

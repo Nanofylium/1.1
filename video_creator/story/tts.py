@@ -117,27 +117,41 @@ def make_speaker(voice: str, log: Optional[Callable[[str], None]] = None) -> Spe
     return speak
 
 
-def caption_chunks(text: str, speech: Speech, max_words: int = 6) -> list[tuple[float, float, str]]:
-    """Divide a fala em legendas curtas com o tempo de cada uma."""
+Caption = tuple[float, float, str, list[tuple[str, float, float]]]
+
+
+def caption_chunks(text: str, speech: Speech, max_words: int = 6) -> list[Caption]:
+    """Divide a fala em legendas curtas: (início, fim, texto, palavras com tempo).
+
+    A lista de palavras fica vazia quando a voz não informa os tempos.
+    """
     tokens = text.split()
     if speech.words:
         aligned = len(tokens) == len(speech.words)
-        out, cur = [], []
+        out: list[Caption] = []
+        cur: list[tuple[Word, str]] = []
+
+        def flush() -> None:
+            words = [(t, w.start, w.end) for w, t in cur]
+            out.append((cur[0][0].start, cur[-1][0].end, " ".join(t for _, t in cur), words))
+            cur.clear()
+
         for i, w in enumerate(speech.words):
             cur.append((w, tokens[i] if aligned else w.text))
-            end_punct = bool(re.search(r"[.!?;:,]$", cur[-1][1]))
-            if len(cur) >= max_words or (end_punct and len(cur) >= 3) or end_punct and cur[-1][1][-1] in ".!?":
-                out.append((cur[0][0].start, cur[-1][0].end, " ".join(t for _, t in cur)))
-                cur = []
+            last = cur[-1][1]
+            end_punct = bool(re.search(r"[.!?;:,]$", last))
+            if len(cur) >= max_words or (end_punct and len(cur) >= 3) or (end_punct and last[-1] in ".!?"):
+                flush()
         if cur:
-            out.append((cur[0][0].start, cur[-1][0].end, " ".join(t for _, t in cur)))
+            flush()
         return out
     # Sem tempos: distribui pelo tamanho do texto.
     groups = [tokens[i : i + max_words] for i in range(0, len(tokens), max_words)]
     total = sum(len(" ".join(g)) for g in groups) or 1
-    out, t = [], 0.0
+    res: list[Caption] = []
+    t = 0.0
     for g in groups:
         d = speech.duration * len(" ".join(g)) / total
-        out.append((t, t + d, " ".join(g)))
+        res.append((t, t + d, " ".join(g), []))
         t += d
-    return out
+    return res

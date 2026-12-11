@@ -45,7 +45,7 @@ class StoryTab(ttk.Frame):
 
         ttk.Label(self, text="Sobre o que é o vídeo? (ou o texto da narração, se marcar a opção abaixo)").grid(
             row=0, column=0, columnspan=3, sticky="w", **PAD)
-        self.topic = scrolledtext.ScrolledText(self, width=70, height=6, wrap="word")
+        self.topic = scrolledtext.ScrolledText(self, width=70, height=9, wrap="word")
         self.topic.grid(row=1, column=0, columnspan=3, **PAD)
         self.topic.insert("1.0", "Explique em 1 minuto como funciona a energia solar, para leigos.")
         ttk.Checkbutton(self, text="Usar meu texto como narração (cada parágrafo é uma cena, sem IA)",
@@ -78,8 +78,48 @@ class StoryTab(ttk.Frame):
         self.log = scrolledtext.ScrolledText(self, width=70, height=7, state="disabled", wrap="word")
         self.log.grid(row=row, column=0, columnspan=3, **PAD)
         row += 1
-        self.go = ttk.Button(self, text="Criar vídeo", command=self.start)
-        self.go.grid(row=row, column=0, columnspan=3, pady=8)
+        buttons = ttk.Frame(self)
+        buttons.grid(row=row, column=0, columnspan=3, pady=8)
+        self.preview = ttk.Button(buttons, text="Ver roteiro antes (editável)", command=self.make_preview)
+        self.preview.pack(side="left", padx=6)
+        self.go = ttk.Button(buttons, text="Criar vídeo", command=self.start)
+        self.go.pack(side="left", padx=6)
+
+    def make_preview(self) -> None:
+        topic = self.topic.get("1.0", "end").strip()
+        if not topic:
+            messagebox.showwarning(TITLE, "Escreva o tema do vídeo.")
+            return
+        cfg = self.app.config_values()
+        try:
+            seconds = int(self.seconds.get())
+        except (tk.TclError, ValueError):
+            seconds = 60
+        self.preview.state(["disabled"])
+        self.write("Escrevendo o roteiro...")
+        threading.Thread(target=self._preview_run, args=(topic, seconds, cfg), daemon=True).start()
+
+    def _preview_run(self, topic: str, seconds: int, cfg: dict) -> None:
+        from .story.script import to_text, write_script
+
+        try:
+            text = to_text(write_script(topic, seconds, cfg))
+        except Exception as exc:
+            self.after(0, self._preview_done, None, str(exc))
+        else:
+            self.after(0, self._preview_done, text, None)
+
+    def _preview_done(self, text, err) -> None:
+        self.preview.state(["!disabled"])
+        if err:
+            self.write("Erro: " + err)
+            messagebox.showerror(TITLE, err)
+            return
+        self.topic.delete("1.0", "end")
+        self.topic.insert("1.0", text)
+        self.manual.set(True)
+        self.write("Roteiro pronto. Edite o texto se quiser (cada parágrafo é uma cena; "
+                   "[palavras] no fim escolhem o vídeo) e clique em Criar vídeo.")
 
     def pick_folder(self) -> None:
         d = filedialog.askdirectory(title="Pasta com fotos e vídeos")
