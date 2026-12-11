@@ -12,7 +12,8 @@ from .core import EFFECTS, RESOLUTIONS, VideoOptions, create_video
 def parse_args(argv: list[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(
         prog="VideoCreator",
-        description="Transforma uma imagem em um vídeo MP4 (padrão: 15 segundos).",
+        description="Transforma uma imagem em um vídeo MP4 (padrão: 15 segundos). "
+        'Para criar um vídeo a partir de um tema: VideoCreator tema "seu pedido".',
     )
     p.add_argument("imagem", help="arquivo de imagem (jpg, png, webp...)")
     p.add_argument("-o", "--saida", help="arquivo MP4 de saída (padrão: <imagem>_video.mp4)")
@@ -24,8 +25,53 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
+def story_main(argv: list[str]) -> int:
+    from . import settings
+    from .story.pipeline import StoryOptions, make_video
+
+    p = argparse.ArgumentParser(
+        prog="VideoCreator tema",
+        description="Cria um vídeo completo a partir de um tema (roteiro, narração, imagens, legendas).",
+    )
+    p.add_argument("pedido", nargs="?", help='tema do vídeo, ex.: "curiosidades sobre o oceano"')
+    p.add_argument("--texto", help="arquivo .txt com a narração pronta (um parágrafo por cena, sem IA)")
+    p.add_argument("-o", "--saida", help="arquivo MP4 de saída (padrão: pasta Vídeos)")
+    p.add_argument("-d", "--duracao", type=int, default=60, help="duração aproximada em segundos (padrão: 60)")
+    p.add_argument("-r", "--resolucao", choices=list(RESOLUTIONS), default="horizontal")
+    p.add_argument("--pasta", default="", help="pasta com suas fotos/vídeos para usar nas cenas")
+    p.add_argument("--musica", default="", help="música de fundo (mp3, wav...)")
+    p.add_argument("--voz", help="voz da narração, ex.: pt-BR-AntonioNeural")
+    p.add_argument("--ia", choices=["claude", "openai", "manual"], help="quem escreve o roteiro")
+    p.add_argument("--sem-legenda", action="store_true")
+    args = p.parse_args(argv)
+
+    cfg = settings.load()
+    if args.voz:
+        cfg["voice"] = args.voz
+    if args.ia:
+        cfg["llm_provider"] = args.ia
+    topic = args.pedido or ""
+    if args.texto:
+        with open(args.texto, encoding="utf-8") as f:
+            topic = f.read()
+        cfg["llm_provider"] = "manual"
+    if not topic.strip():
+        p.error("informe o pedido ou --texto")
+    opts = StoryOptions(seconds=args.duracao, resolution=args.resolucao, media_folder=args.pasta,
+                        music=args.musica, captions=not args.sem_legenda)
+    try:
+        make_video(topic, cfg, opts, args.saida, log=print)
+    except Exception as exc:
+        print(f"Erro: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = parse_args(sys.argv[1:] if argv is None else argv)
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "tema":
+        return story_main(argv[1:])
+    args = parse_args(argv)
     opts = VideoOptions(
         duration=args.duracao, resolution=args.resolucao, effect=args.efeito, fps=args.fps
     )

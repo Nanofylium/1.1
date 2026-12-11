@@ -58,10 +58,22 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "exe falhou: $($p.ExitCode)" }
           if (-not (Test-Path teste_video.mp4)) { throw "video nao foi criado" }
           Get-Item teste_video.mp4
+      - name: Testa o modo tema do .exe (narração real, sem IA)
+        shell: pwsh
+        run: |
+          "O oceano cobre mais de setenta por cento do planeta.`n`nE ainda conhecemos muito pouco dele." | Out-File -Encoding utf8 narr.txt
+          $p = Start-Process -FilePath dist\VideoCreator.exe -ArgumentList 'tema','--texto','narr.txt','-o','tema.mp4','-r','vertical' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "modo tema falhou: $($p.ExitCode)" }
+          if (-not (Test-Path tema.mp4)) { throw "video do tema nao foi criado" }
+          Get-Item tema.mp4
       - uses: actions/upload-artifact@v4
         with:
           name: VideoCreator-windows
           path: dist/VideoCreator.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exemplo-video-tema
+          path: tema.mp4
       - name: Publica release (tags v*)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
