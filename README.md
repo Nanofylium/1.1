@@ -1,6 +1,6 @@
 # Video Creator
 
-Programa para Windows (`VideoCreator.exe`) que pega **uma imagem** e cria um **vídeo MP4 de 15 segundos** com um movimento suave de câmera (zoom / pan). O ffmpeg já vem dentro do `.exe`, então não é preciso instalar nada.
+Programa para Windows (`VideoCreator.exe`) que pega **uma imagem** e cria um **vídeo MP4 de 15 segundos** com **efeito 3D**: o programa calcula a profundidade da foto com IA (roda no próprio PC, sem internet) e move a câmera, então o que está perto se desloca mais que o fundo e a imagem parece ganhar vida. O ffmpeg e o modelo de IA já vêm dentro do `.exe`, então não é preciso instalar nada.
 
 A imagem aparece inteira, centralizada, sobre um fundo desfocado da própria imagem, então funciona com fotos de qualquer proporção.
 
@@ -19,7 +19,7 @@ Quando uma tag `v*` (ex.: `v1.0.0`) é enviada, o `.exe` também é publicado na
 |----------|-------------------------------------------|--------------|
 | Duração  | segundos                                  | 15           |
 | Formato  | `horizontal` (1920x1080), `vertical` (1080x1920), `quadrado` (1080x1080) | horizontal |
-| Efeito   | `zoom-in`, `zoom-out`, `pan`, `nenhum`    | zoom-in      |
+| Efeito   | `3d`, `zoom-in`, `zoom-out`, `pan`, `nenhum` | 3d        |
 
 **Pela linha de comando:**
 
@@ -30,6 +30,8 @@ VideoCreator.exe foto.jpg -d 30
 ```
 
 Sem `-o`, o vídeo é salvo ao lado da imagem como `foto_video.mp4`.
+
+O efeito 3D leva mais ou menos 2 vezes a duração do vídeo para ficar pronto em um PC comum (cerca de 30 s para 15 s em 1080p). Os outros efeitos são mais rápidos.
 
 ## Rodar a partir do código
 
@@ -46,6 +48,10 @@ No Windows, com Python 3.10+ instalado, execute `build.bat`. O arquivo sai em `d
 ## Testes
 
 ```
-pip install -r requirements.txt pillow pytest
+pip install -r requirements.txt pytest
 python -m pytest -q
 ```
+
+## Créditos
+
+Profundidade: [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2) (Apache-2.0), versão ONNX de `onnx-community/depth-anything-v2-small`.
