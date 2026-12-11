@@ -66,7 +66,10 @@ Com música de fundo (ex.: capa de um single com a faixa, começando no refrão 
 
 ```
 VideoCreator.exe capa.jpg -r quadrado -m faixa.mp3 --inicio-musica 45
+VideoCreator.exe capa.jpg -r quadrado -m faixa.mp3 --inicio-musica refrao
 ```
+
+Com `refrao`, o programa analisa a música e começa no refrão sozinho: procura o trecho que mais se repete ao longo da faixa e que tem mais energia (mesma ideia do pychorus).
 
 Sem `-o`, o vídeo é salvo ao lado da imagem como `foto_video.mp4`.
 

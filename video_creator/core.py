@@ -29,6 +29,7 @@ class VideoOptions:
     zoom: float = 1.2  # zoom máximo (1.2 = 20%)
     music: str = ""  # música de fundo (opcional)
     music_start: float = 0.0  # a partir de qual segundo da música
+    music_chorus: bool = False  # acha o refrão sozinho e começa nele
 
 
 def ffmpeg_path() -> str:
@@ -130,8 +131,13 @@ def create_video(
     base, ext = os.path.splitext(output)
     silent = base + ".sem_audio" + ext
     try:
+        start = opts.music_start
+        if opts.music_chorus:
+            from .chorus import find_chorus
+
+            start = find_chorus(opts.music, opts.duration)
         _render(image, silent, opts, progress, depth_fn)
-        add_music(silent, opts.music, output, opts.duration, opts.music_start)
+        add_music(silent, opts.music, output, opts.duration, start)
     finally:
         if os.path.exists(silent):
             os.remove(silent)
