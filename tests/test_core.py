@@ -97,3 +97,50 @@ def test_real_depth_model():
     d = depth.estimate_depth(Image.fromarray(arr))
     assert d.ndim == 2 and d.min() >= 0 and d.max() <= 1
     assert d.std() > 0.05
+
+
+def test_video_with_music(tmp_path):
+    img = tmp_path / "capa.png"
+    Image.new("RGB", (600, 600), (20, 20, 20)).save(img)
+    music = tmp_path / "faixa.m4a"
+    subprocess.run([ffmpeg_path(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=330:duration=10",
+                    "-c:a", "aac", str(music)], check=True)
+    out = create_video(str(img), str(tmp_path / "v.mp4"),
+                       VideoOptions(duration=3, resolution="quadrado", fps=10, effect="zoom-in",
+                                    music=str(music), music_start=2))
+    info = probe(out)
+    assert "1080x1080" in info and "Audio: aac" in info
+    assert "Duration: 00:00:03.0" in info
+    assert not os.path.exists(str(tmp_path / "v.sem_audio.mp4"))
+
+
+def test_missing_music(tmp_path):
+    img = tmp_path / "capa.png"
+    Image.new("RGB", (60, 60)).save(img)
+    with pytest.raises(FileNotFoundError):
+        create_video(str(img), opts=VideoOptions(music=str(tmp_path / "nada.mp3")))
+
+
+def test_find_chorus_synthetic(tmp_path):
+    """Música falsa: verso calmo, refrão alto (repetido aos 40 s e aos 100 s)."""
+    import numpy as np
+
+    from video_creator.chorus import find_chorus
+
+    sr = 11025
+    def tone(freqs, secs, amp, seed):
+        t = np.arange(int(secs * sr)) / sr
+        rng = np.random.default_rng(seed)
+        return amp * sum(np.sin(2 * np.pi * f * t) for f in freqs) / len(freqs) + 0.01 * rng.standard_normal(len(t))
+
+    verse = lambda s: tone([220, 277], 20, 0.15, s)  # noqa: E731
+    chorus = tone([330, 415, 494], 20, 0.6, 9)
+    song = np.concatenate([tone([110], 20, 0.05, 1), verse(2), chorus, tone([196, 247], 20, 0.15, 3),
+                           tone([175, 233], 20, 0.15, 4), chorus, tone([110], 20, 0.05, 5)]).astype(np.float32)
+    raw = tmp_path / "s.f32"
+    song.tofile(raw)
+    wav = tmp_path / "s.wav"
+    subprocess.run([ffmpeg_path(), "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(sr), "-ac", "1",
+                    "-i", str(raw), str(wav)], check=True)
+    start = find_chorus(str(wav), 15)
+    assert 38 <= start <= 46 or 98 <= start <= 106, start

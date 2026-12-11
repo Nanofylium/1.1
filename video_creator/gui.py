@@ -198,6 +198,9 @@ class PhotoTab(ttk.Frame):
         self.duration = tk.DoubleVar(value=15.0)
         self.resolution = tk.StringVar(value="horizontal")
         self.effect = tk.StringVar(value="3d")
+        self.music = tk.StringVar()
+        self.music_start = tk.DoubleVar(value=0.0)
+        self.music_chorus = tk.BooleanVar(value=True)
         self.status = tk.StringVar(value="Escolha uma imagem para começar.")
 
         ttk.Label(self, text="Imagem:").grid(row=0, column=0, sticky="w", **PAD)
@@ -215,11 +218,24 @@ class PhotoTab(ttk.Frame):
         ttk.Label(self, text="Efeito:").grid(row=4, column=0, sticky="w", **PAD)
         ttk.Combobox(self, textvariable=self.effect, values=list(EFFECTS), state="readonly",
                      width=14).grid(row=4, column=1, sticky="w", **PAD)
+        ttk.Label(self, text="Música (opcional):").grid(row=5, column=0, sticky="w", **PAD)
+        ttk.Entry(self, textvariable=self.music, width=50).grid(row=5, column=1, **PAD)
+        ttk.Button(self, text="Arquivo...", command=self.pick_music).grid(row=5, column=2, **PAD)
+        ttk.Label(self, text="Começar a música em (s):").grid(row=6, column=0, sticky="w", **PAD)
+        row6 = ttk.Frame(self)
+        row6.grid(row=6, column=1, sticky="w", **PAD)
+        ttk.Spinbox(row6, from_=0, to=3600, increment=5, textvariable=self.music_start, width=8).pack(side="left")
+        ttk.Checkbutton(row6, text="achar o refrão sozinho", variable=self.music_chorus).pack(side="left", padx=10)
         self.bar = ttk.Progressbar(self, length=420, maximum=1.0)
-        self.bar.grid(row=5, column=0, columnspan=3, **PAD)
-        ttk.Label(self, textvariable=self.status).grid(row=6, column=0, columnspan=3, sticky="w", **PAD)
+        self.bar.grid(row=7, column=0, columnspan=3, **PAD)
+        ttk.Label(self, textvariable=self.status).grid(row=8, column=0, columnspan=3, sticky="w", **PAD)
         self.go = ttk.Button(self, text="Gerar vídeo", command=self.start)
-        self.go.grid(row=7, column=0, columnspan=3, pady=8)
+        self.go.grid(row=9, column=0, columnspan=3, pady=8)
+
+    def pick_music(self) -> None:
+        f = filedialog.askopenfilename(title="Música", filetypes=[("Áudio", "*.mp3 *.wav *.m4a *.ogg *.aac *.flac"), ("Todos", "*.*")])
+        if f:
+            self.music.set(f)
 
     def pick_image(self) -> None:
         pattern = " ".join("*" + e for e in IMAGE_EXTENSIONS)
@@ -240,7 +256,9 @@ class PhotoTab(ttk.Frame):
             return
         try:
             opts = VideoOptions(duration=float(self.duration.get()), resolution=self.resolution.get(),
-                                effect=self.effect.get())
+                                effect=self.effect.get(), music=self.music.get().strip(),
+                                music_start=float(self.music_start.get()),
+                                music_chorus=bool(self.music_chorus.get()))
         except (tk.TclError, ValueError):
             messagebox.showwarning(TITLE, "Duração inválida.")
             return

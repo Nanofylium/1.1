@@ -21,6 +21,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("-r", "--resolucao", choices=list(RESOLUTIONS), default="horizontal")
     p.add_argument("-e", "--efeito", choices=list(EFFECTS), default="3d")
     p.add_argument("--fps", type=int, default=30)
+    p.add_argument("-m", "--musica", default="", help="música de fundo (mp3, wav, m4a...)")
+    p.add_argument("--inicio-musica", default="0",
+                   help='segundo da música onde começar (ex.: 45), ou "refrao" para achar o refrão sozinho')
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     return p.parse_args(argv)
 
@@ -73,8 +76,17 @@ def main(argv: list[str] | None = None) -> int:
         return story_main(argv[1:])
     args = parse_args(argv)
     opts = VideoOptions(
-        duration=args.duracao, resolution=args.resolucao, effect=args.efeito, fps=args.fps
+        duration=args.duracao, resolution=args.resolucao, effect=args.efeito, fps=args.fps,
+        music=args.musica,
     )
+    if str(args.inicio_musica).lower() in ("refrao", "refrão", "chorus", "auto"):
+        opts.music_chorus = True
+    else:
+        try:
+            opts.music_start = float(args.inicio_musica)
+        except ValueError:
+            print('Erro: --inicio-musica precisa ser um número ou "refrao".', file=sys.stderr)
+            return 2
 
     def show(frac: float) -> None:
         print(f"\rGerando vídeo... {frac * 100:5.1f}%", end="", flush=True)

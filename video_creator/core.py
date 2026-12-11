@@ -27,6 +27,9 @@ class VideoOptions:
     effect: str = "3d"
     fps: int = 30
     zoom: float = 1.2  # zoom máximo (1.2 = 20%)
+    music: str = ""  # música de fundo (opcional)
+    music_start: float = 0.0  # a partir de qual segundo da música
+    music_chorus: bool = False  # acha o refrão sozinho e começa nele
 
 
 def ffmpeg_path() -> str:
@@ -109,6 +112,58 @@ _TIME_RE = re.compile(r"time=(\d+):(\d+):(\d+(?:\.\d+)?)")
 
 
 def create_video(
+    image: str,
+    output: Optional[str] = None,
+    opts: Optional[VideoOptions] = None,
+    progress: Optional[Callable[[float], None]] = None,
+    depth_fn=None,
+) -> str:
+    """Cria o vídeo (com música de fundo, se houver) e devolve o caminho do MP4.
+
+    `progress` recebe valores de 0.0 a 1.0 durante a codificação.
+    """
+    opts = opts or VideoOptions()
+    if not opts.music:
+        return _render(image, output, opts, progress, depth_fn)
+    if not os.path.isfile(opts.music):
+        raise FileNotFoundError(f"Música não encontrada: {opts.music}")
+    output = output or default_output(image)
+    base, ext = os.path.splitext(output)
+    silent = base + ".sem_audio" + ext
+    try:
+        start = opts.music_start
+        if opts.music_chorus:
+            from .chorus import find_chorus
+
+            start = find_chorus(opts.music, opts.duration)
+        _render(image, silent, opts, progress, depth_fn)
+        add_music(silent, opts.music, output, opts.duration, start)
+    finally:
+        if os.path.exists(silent):
+            os.remove(silent)
+    return output
+
+
+def add_music(video: str, music: str, output: str, duration: float, start: float = 0.0) -> str:
+    """Coloca a música no vídeo, com entrada e saída suaves."""
+    fade = min(1.5, duration / 4)
+    cmd = [
+        ffmpeg_path(), "-hide_banner", "-y", "-i", video,
+        "-ss", f"{max(0.0, start)}", "-stream_loop", "-1", "-i", music,
+        "-filter_complex",
+        f"[1:a]aformat=sample_rates=48000:channel_layouts=stereo,"
+        f"afade=t=in:st=0:d=0.5,afade=t=out:st={duration - fade:.3f}:d={fade:.3f}[a]",
+        "-map", "0:v", "-map", "[a]", "-t", f"{duration}",
+        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", output,
+    ]
+    kwargs = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
+    p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", **kwargs)
+    if p.returncode != 0:
+        raise RuntimeError("O ffmpeg falhou ao colocar a música:\n" + "\n".join(p.stderr.splitlines()[-10:]))
+    return output
+
+
+def _render(
     image: str,
     output: Optional[str] = None,
     opts: Optional[VideoOptions] = None,
