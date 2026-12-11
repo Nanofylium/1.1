@@ -62,6 +62,12 @@ VideoCreator.exe foto.jpg -r vertical -e zoom-out -o reels.mp4
 VideoCreator.exe foto.jpg -d 30
 ```
 
+Com música de fundo (ex.: capa de um single com a faixa, começando no refrão aos 45 s):
+
+```
+VideoCreator.exe capa.jpg -r quadrado -m faixa.mp3 --inicio-musica 45
+```
+
 Sem `-o`, o vídeo é salvo ao lado da imagem como `foto_video.mp4`.
 
 O efeito 3D leva mais ou menos 2 vezes a duração do vídeo para ficar pronto em um PC comum (cerca de 30 s para 15 s em 1080p). Os outros efeitos são mais rápidos.

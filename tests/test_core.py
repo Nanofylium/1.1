@@ -97,3 +97,25 @@ def test_real_depth_model():
     d = depth.estimate_depth(Image.fromarray(arr))
     assert d.ndim == 2 and d.min() >= 0 and d.max() <= 1
     assert d.std() > 0.05
+
+
+def test_video_with_music(tmp_path):
+    img = tmp_path / "capa.png"
+    Image.new("RGB", (600, 600), (20, 20, 20)).save(img)
+    music = tmp_path / "faixa.m4a"
+    subprocess.run([ffmpeg_path(), "-y", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=330:duration=10",
+                    "-c:a", "aac", str(music)], check=True)
+    out = create_video(str(img), str(tmp_path / "v.mp4"),
+                       VideoOptions(duration=3, resolution="quadrado", fps=10, effect="zoom-in",
+                                    music=str(music), music_start=2))
+    info = probe(out)
+    assert "1080x1080" in info and "Audio: aac" in info
+    assert "Duration: 00:00:03.0" in info
+    assert not os.path.exists(str(tmp_path / "v.sem_audio.mp4"))
+
+
+def test_missing_music(tmp_path):
+    img = tmp_path / "capa.png"
+    Image.new("RGB", (60, 60)).save(img)
+    with pytest.raises(FileNotFoundError):
+        create_video(str(img), opts=VideoOptions(music=str(tmp_path / "nada.mp3")))
